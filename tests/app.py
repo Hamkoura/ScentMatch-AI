@@ -10,13 +10,25 @@ import streamlit as st
 import pandas as pd
 
 from pathlib import Path
+from html import escape
+from hashlib import sha256
+from PIL import Image
+
+from src.reconnaissance_image import (
+    load_ocr_model,
+    recognize_perfume
+)
+from src.pub import (
+    recherche_pub,
+    recherche_echouay
+)
 
 
 # ==================================================
 # CONFIGURATION
 # ==================================================
 
-ROOT_DIR = Path(__file__).resolve().parent
+ROOT_DIR = Path(__file__).resolve().parent.parent
 
 DATA_PATH = ROOT_DIR / "data" / "nettoyees" / "perfumes_nettoyes.csv"
 
@@ -36,61 +48,36 @@ st.set_page_config(
 # ==================================================
 
 def load_css():
-
-    st.markdown("""
-        <style>
-
-        .stApp {
-            background-color: #111318;
-            color: white;
-        }
-
-        h1, h2, h3 {
-            color: #E8C6A8;
-        }
-
-        .main-title {
-            font-size: 45px;
-            font-weight: bold;
-            color: #E8C6A8;
-            text-align: center;
-        }
-
-        .subtitle {
-            text-align: center;
-            color: #B5B5B5;
-            font-size: 18px;
-            margin-bottom: 30px;
-        }
-
-        .perfume-card {
-            background-color: #20232B;
-            padding: 20px;
-            border-radius: 12px;
-            border: 1px solid #444;
-            margin-bottom: 15px;
-        }
-
-        .score {
-            color: #E8C6A8;
-            font-weight: bold;
-        }
-
-        div.stButton > button {
-            background-color: #B98B68;
-            color: white;
-            border-radius: 8px;
-            border: none;
-            padding: 10px 20px;
-        }
-
-        div.stButton > button:hover {
-            background-color: #D0A17D;
-            color: white;
-        }
-
-        </style>
-    """, unsafe_allow_html=True)
+    st.html("""
+<style>
+:root {color-scheme: light;}
+.stApp {background: radial-gradient(ellipse at 12% 8%, #dce8f7 0%, transparent 46%), radial-gradient(ellipse at 88% 30%, #e8dfef 0%, transparent 45%), linear-gradient(145deg,#f7f9fc,#e8edf4); color:#20242d; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;}
+[data-testid="stHeader"] {background:transparent;}
+[data-testid="stSidebar"] {background:rgba(248,250,255,.62); backdrop-filter:blur(28px); border-right:1px solid rgba(255,255,255,.9);}
+[data-testid="stSidebar"] .stMarkdown p {color:#505969;}
+.block-container {max-width:1060px; padding-top:3rem; padding-bottom:3rem;}
+h1,h2,h3 {color:#20242d !important; letter-spacing:-.035em; font-weight:650 !important;}
+.hero {padding:40px 12px 32px; text-align:center;}
+.eyebrow {font-size:11px; font-weight:650; letter-spacing:.19em; text-transform:uppercase; color:#65748c;}
+.main-title {font-size:clamp(38px,6vw,68px); font-weight:670; letter-spacing:-.065em; line-height:1.12; color:#20242d; margin:14px 0;}
+.subtitle {font-size:17px; color:#596576; max-width:540px; margin:auto; line-height:1.6;}
+[data-testid="stMetric"], [data-testid="stVerticalBlockBorderWrapper"], [data-testid="stExpander"] {background:rgba(255,255,255,.48); border:1px solid rgba(255,255,255,.9) !important; border-radius:24px; box-shadow:0 10px 32px rgba(41,58,87,.07), inset 0 1px 0 rgba(255,255,255,.85); backdrop-filter:blur(24px);}
+[data-testid="stMetric"] {padding:18px 22px;}
+[data-testid="stMetricValue"] {font-size:30px; letter-spacing:-.05em;}
+[data-testid="stTextInput"] [data-baseweb="input"], [data-testid="stNumberInput"] [data-baseweb="input"], [data-baseweb="select"] > div, [data-baseweb="textarea"] {background:rgba(255,255,255,.72); border-radius:15px; border:1px solid rgba(125,143,170,.25);}
+[data-testid="stFileUploaderDropzone"] {background:rgba(255,255,255,.55); border:1px dashed #a9b5c6; border-radius:20px;}
+.stButton button, [data-testid="stLinkButton"] a {border-radius:999px !important; border:1px solid rgba(255,255,255,.9) !important; background:rgba(255,255,255,.75); color:#26354b !important; box-shadow:0 4px 14px rgba(50,65,90,.08); font-weight:600; min-height:44px; transition:background .15s,box-shadow .15s;}
+.stButton button[kind="primary"] {background:#263b57; color:white !important; border-color:#263b57 !important;}
+.stButton button:hover, [data-testid="stLinkButton"] a:hover {box-shadow:0 5px 18px rgba(40,65,100,.18); border-color:#a5b7cd !important;}
+.perfume-card {padding:8px 4px 12px;}
+.perfume-card h3 {font-size:26px; margin:6px 0 10px;}
+.perfume-brand {font-size:11px; color:#65748c; letter-spacing:.12em; text-transform:uppercase; font-weight:650;}
+.perfume-meta {display:flex; flex-wrap:wrap; gap:10px; margin-top:12px;}
+.perfume-meta span {background:rgba(255,255,255,.72); border:1px solid #fff; padding:7px 12px; border-radius:999px; font-size:13px; color:#34445b;}
+.footer {text-align:center; color:#667387; font-size:12px; letter-spacing:.08em; margin:32px 0 8px;}
+@media (max-width:640px) {.block-container {padding-top:2rem;} .hero {padding:25px 0;} [data-testid="stMetric"] {padding:12px;}}
+</style>
+""")
 
 
 # ==================================================
@@ -121,6 +108,15 @@ def load_data():
 
     return df
 
+@st.cache_data(ttl=86400)
+def get_advertisement(brand, perfume):
+
+    return recherche_pub(
+        brand,
+        perfume,
+        st.secrets["YOUTUBE_API_KEY"]
+    )
+
 
 # ==================================================
 # CHARGEMENT DES RESSOURCES IA
@@ -129,7 +125,7 @@ def load_data():
 @st.cache_resource
 def load_tfidf(df):
 
-    from src.vectorization import vectorize_tfidf
+    from src.vectorisation import vectorize_tfidf
 
     vectorizer, matrix = vectorize_tfidf(df)
 
@@ -139,13 +135,13 @@ def load_tfidf(df):
 @st.cache_resource
 def load_embeddings():
 
-    from src.vectorization import load_embeddings as load_vectors
+    from src.vectorisation import load_embeddings as load_vectors
 
     if not EMBEDDINGS_PATH.exists():
 
         raise FileNotFoundError(
             "Les embeddings sont introuvables. "
-            "Exécutez d'abord src/vectorization.py."
+            "Exécutez d'abord src/vectorisation.py."
         )
 
     return load_vectors(EMBEDDINGS_PATH)
@@ -154,9 +150,14 @@ def load_embeddings():
 @st.cache_resource
 def load_ai_model():
 
-    from src.vectorization import load_model
+    from src.vectorisation import load_model
 
     return load_model()
+
+@st.cache_resource
+def get_ocr_model():
+
+    return load_ocr_model()
 
 
 # ==================================================
@@ -304,72 +305,43 @@ def natural_language_search(
 # ==================================================
 
 def display_results(results, score_column=None):
-
     if results is None or results.empty:
-
-        st.warning(
-            "Aucun parfum correspondant à votre recherche."
-        )
-
+        st.warning("Aucun parfum correspondant à votre recherche.")
         return
-
-    st.success(
-        f"{len(results)} parfum(s) recommandé(s) !"
-    )
-
-    for index, row in results.iterrows():
-
-        perfume = row.get("perfume", "Parfum inconnu")
-
-        brand = row.get("brand", "Marque inconnue")
-
-        rating = row.get("rating", "Non disponible")
-
-        rating_count = row.get(
-            "rating_count",
-            "Non disponible"
-        )
-
-        with st.container():
-
-            st.markdown(
-                f"""
+    st.subheader("Votre sélection")
+    st.caption(f"{len(results)} fragrances à découvrir")
+    for rank, (index, row) in enumerate(results.iterrows(), 1):
+        perfume = str(row.get("perfume", "Parfum inconnu")).replace("-", " ").title()
+        brand = str(row.get("brand", "Marque inconnue")).replace("-", " ").title()
+        rating = row.get("rating", "—")
+        votes = row.get("rating_count", "—")
+        url = row.get("url", "")
+        score = row.get(score_column) if score_column else None
+        with st.container(border=True):
+            st.html(f"""
                 <div class="perfume-card">
-
-                    <h3>🌸 {perfume}</h3>
-
-                    <p>Marque : {brand}</p>
-
-                    <p>Note moyenne : {rating}</p>
-
-                    <p>Nombre d'avis : {rating_count}</p>
-
+                  <div class="perfume-brand">{rank:02d} &nbsp; / &nbsp; {escape(brand)}</div>
+                  <h3>{escape(perfume)}</h3>
+                  <div class="perfume-meta">
+                    <span>Note · {escape(str(rating))}/5</span>
+                    <span>{escape(str(votes))} avis</span>
+                  </div>
                 </div>
-                """,
-                unsafe_allow_html=True
-            )
-
-            if score_column and score_column in results.columns:
-
-                score = row[score_column]
-
-                st.metric(
-                    label="Score de similarité",
-                    value=f"{score:.4f}"
-                    if pd.notna(score)
-                    else "Non disponible"
-                )
-
-            elif "query_score" in results.columns:
-
-                score = row["query_score"]
-
-                st.metric(
-                    label="Score sémantique",
-                    value=f"{score:.4f}"
-                    if pd.notna(score)
-                    else "Non disponible"
-                )
+            """)
+            if score_column != "rating" and score is not None and pd.notna(score):
+                st.caption(f"Score de recommandation · {score * 100:.2f} %")
+            if isinstance(url, str) and url.startswith("https://"):
+                st.link_button("Fiche Fragrantica ↗", url)
+            with st.expander("Campagne vidéo"):
+                try:
+                    video_url = get_advertisement(brand, perfume)
+                    if video_url:
+                        st.video(video_url)
+                    else:
+                        st.info("Aucune vidéo trouvée.")
+                except Exception:
+                    st.info("Vidéo temporairement indisponible.")
+                st.link_button("Rechercher sur YouTube ↗", recherche_echouay(brand, perfume))
 
 
 # ==================================================
@@ -380,18 +352,13 @@ def main():
 
     load_css()
 
-    # En-tête
-    st.markdown(
-        '<div class="main-title">🌸 ScentMatch AI</div>',
-        unsafe_allow_html=True
-    )
-
-    st.markdown(
-        '<div class="subtitle">'
-        'Découvrez votre prochain parfum grâce à l’intelligence artificielle.'
-        '</div>',
-        unsafe_allow_html=True
-    )
+    st.html("""
+        <div class="hero">
+            <div class="eyebrow">ScentMatch AI &nbsp;</div>
+            <div class="main-title">Trouvez votre signature. GRACE A NOUS</div>
+            <div class="subtitle">Explorez les fragrances qui vous ressemblent, à partir d’un parfum, de vos envies ou d’une photo.</div>
+        </div>
+    """)
 
     # Chargement du dataset
     try:
@@ -430,14 +397,18 @@ def main():
     st.divider()
 
     # Barre latérale
-    st.sidebar.title("⚙️ Paramètres")
+    st.sidebar.title("ScentMatch")
+    st.sidebar.caption("PERSONNALISER LA RECHERCHE")
 
-    mode = st.sidebar.radio(
+    mode = st.radio(
         "Type de recherche",
         [
             "Recherche par parfum",
-            "Recherche en langage naturel"
-        ]
+            "Recherche en langage naturel",
+            "Recherche par photo"
+        ],
+        horizontal=True,
+        label_visibility="collapsed"
     )
 
     number = st.sidebar.slider(
@@ -461,7 +432,7 @@ def main():
 
     if mode == "Recherche par parfum":
 
-        st.header("🔎 Trouver des parfums similaires")
+        st.header("Explorez des parfums similaires")
 
         query = st.text_input(
             "Rechercher un parfum ou une marque",
@@ -523,7 +494,8 @@ def main():
                 )
 
                 if st.button(
-                    "✨ Trouver des recommandations",
+                    "Trouver des recommandations",
+                    type="primary",
                     use_container_width=True
                 ):
 
@@ -560,9 +532,9 @@ def main():
     # MODE 2 : RECHERCHE EN LANGAGE NATUREL
     # ==================================================
 
-    else:
+    elif mode == "Recherche en langage naturel":
 
-        st.header("🤖 Recherche intelligente")
+        st.header("Décrivez vos envies")
 
         st.write(
             "Décrivez le parfum que vous recherchez "
@@ -584,7 +556,8 @@ def main():
         )
 
         if st.button(
-            "🚀 Lancer la recherche intelligente",
+            "Trouver ma fragrance",
+            type="primary",
             use_container_width=True
         ):
 
@@ -616,13 +589,48 @@ def main():
                         f"Erreur pendant la recherche IA : {error}"
                     )
 
+    elif mode == "Recherche par photo":
+
+        st.header("Identifiez votre parfum")
+
+        photo = st.file_uploader("Importez une photo du flacon", type=["jpg", "jpeg", "png"])
+        fingerprint = sha256(photo.getvalue()).hexdigest() if photo is not None else None
+        if st.session_state.get("photo_fingerprint") != fingerprint:
+            st.session_state["photo_fingerprint"] = fingerprint
+            st.session_state.pop("photo_matches", None)
+            st.session_state.pop("photo_text", None)
+            st.session_state.pop("photo_selection", None)
+        if photo is not None:
+            try:
+                image = Image.open(photo).convert("RGB")
+                st.image(image, width=250)
+                if st.button("Identifier le parfum", type="primary"):
+                    with st.spinner("Analyse de la photo..."):
+                        texte, matches = recognize_perfume(df, image, get_ocr_model())
+                        st.session_state["photo_matches"] = matches
+                        st.session_state["photo_text"] = texte
+                if "photo_matches" in st.session_state:
+                    matches = st.session_state["photo_matches"]
+                    st.caption("Texte détecté : " + st.session_state["photo_text"])
+                    if matches.empty:
+                        st.warning("Parfum non identifié.")
+                    else:
+                        selected_index = st.selectbox(
+                            "Confirmez votre parfum", matches.index.tolist(),
+                            format_func=lambda i: f"{df.loc[i, 'perfume']} - {df.loc[i, 'brand']}",
+                            key="photo_selection"
+                        )
+                        perfume = df.loc[selected_index, "perfume"]
+                        if st.button("Recommander des parfums similaires", type="primary"):
+                            results = get_recommendations(df, perfume, 5, number, min_votes)
+                            display_results(results, "semantic_score")
+            except Exception as error:
+                st.error(f"Erreur pendant l’analyse : {error}")
+
     # Pied de page
     st.divider()
 
-    st.markdown(
-        "<center> ScentMatch AI | Projet Python avancé </center>",
-        unsafe_allow_html=True
-    )
+    st.html('<div class="footer">SCENTMATCH AI &nbsp; · &nbsp; PROJET PYTHON AVANCÉ</div>')
 
 
 # ==================================================

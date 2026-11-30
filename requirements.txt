@@ -1,0 +1,30 @@
+# Data Engineering
+pandas
+numpy
+
+# Data Visualization
+matplotlib
+
+# Machine Learning
+scikit-learn
+
+# NLP and Semantic Embeddings
+sentence-transformers
+torch
+
+# Computer Vision and OCR
+easyocr
+Pillow
+
+# API Integration
+requests
+
+# Web Application
+streamlit
+
+# Jupyter Notebooks
+jupyter
+ipykernel
+
+# Automated Testing
+pytest

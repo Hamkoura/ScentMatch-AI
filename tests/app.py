@@ -6,18 +6,23 @@ Cette application permet de rechercher des parfums
 et d'obtenir des recommandations grâce aux algorithmes V1 à V5.
 """
 
+import sys
+from pathlib import Path
+
+ROOT_DIR = Path(__file__).resolve().parent.parent
+
+if str(ROOT_DIR) not in sys.path:
+    sys.path.insert(0, str(ROOT_DIR))
+
 import streamlit as st
 import pandas as pd
-
-from pathlib import Path
-from html import escape
-from hashlib import sha256
 from PIL import Image
 
 from src.reconnaissance_image import (
     load_ocr_model,
     recognize_perfume
 )
+
 from src.pub import (
     recherche_pub,
     recherche_echouay

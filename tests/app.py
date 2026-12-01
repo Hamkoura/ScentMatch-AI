@@ -8,7 +8,9 @@ et d'obtenir des recommandations grâce aux algorithmes V1 à V5.
 
 import sys
 from pathlib import Path
+from hashlib import sha256
 
+# Ajouter la racine du projet aux chemins Python
 ROOT_DIR = Path(__file__).resolve().parent.parent
 
 if str(ROOT_DIR) not in sys.path:
@@ -16,6 +18,7 @@ if str(ROOT_DIR) not in sys.path:
 
 import streamlit as st
 import pandas as pd
+
 from PIL import Image
 
 from src.reconnaissance_image import (
